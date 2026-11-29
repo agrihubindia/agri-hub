@@ -328,7 +328,7 @@ async function renderPdfInto(v,bytes,title,onDl){
   v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px"><b style="font-size:.9rem">'+esc(title)+'</b><button class="dl3d" id="dlMain">⬇ Download</button></div>';
   $("#dlMain").onclick=onDl;
   const w=Math.min(v.clientWidth||360,860);
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.max(2,Math.min(2.5,window.devicePixelRatio||1))});
    const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
    await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
  }catch(_){v.textContent="Could not open this PDF. Please try again."}}
@@ -361,7 +361,7 @@ async function openPdf(path){open("#mView");const v=$("#vBody");v.innerHTML="Loa
  const r=await fn("get-paper",{action:"url",path});if(r.error){v.textContent=r.error;return}
  try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const pdf=await pdfjsLib.getDocument(r.url).promise;v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px"><b style="font-size:.9rem">'+esc(clean2(path))+'</b><button class="dl3d" id="vdl">⬇ Download</button></div>';$("#vdl").onclick=()=>dlPdf(path);const w=Math.min(v.clientWidth||360,860),wm=user();
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.max(2,Math.min(2.5,window.devicePixelRatio||1))});
    const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
    const cx=cv.getContext("2d");await pg.render({canvasContext:cx,viewport:vp}).promise;
    cx.save();cx.globalAlpha=.16;cx.fillStyle="#000";cx.font="bold "+Math.round(vp.width/13)+"px sans-serif";cx.textAlign="center";cx.translate(vp.width/2,vp.height/2);cx.rotate(-Math.PI/5);cx.fillText("Agri Hub · "+wm,0,0);cx.restore()}
@@ -415,7 +415,7 @@ async function patOpen(path){open("#mView");const v=$("#vBody");v.innerHTML="Loa
   v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px"><b style="font-size:.9rem">'+esc(clean2(path))+'</b><button class="dl3d" id="patDl2">⬇ Download</button></div>';
   $("#patDl2").onclick=()=>patDl(path);
   const w=Math.min(v.clientWidth||360,860);
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.max(2,Math.min(2.5,window.devicePixelRatio||1))});
    const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
    await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
  }catch(_){v.textContent="Could not open this PDF. Please try again."}}
