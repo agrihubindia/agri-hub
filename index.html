@@ -171,7 +171,7 @@ footer{text-align:center;padding:24px 16px;color:var(--mu);font-size:.85rem;bord
 const CONFIG={
   name:"Agri Hub",
   logoUrl:"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Y2FmNTAiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxYjVlMjAiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijk2IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4NyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjQiIHN0cm9rZS13aWR0aD0iMyIvPjxnIGZpbGw9IiNmZmNhMjgiPjxyZWN0IHg9Ijk3IiB5PSI1MiIgd2lkdGg9IjYiIGhlaWdodD0iODgiIHJ4PSIzIi8+PGVsbGlwc2UgY3g9IjEwMCIgY3k9IjQyIiByeD0iOSIgcnk9IjE5Ii8+PGVsbGlwc2UgY3g9Ijg1IiBjeT0iNjgiIHJ4PSI4IiByeT0iMTciIHRyYW5zZm9ybT0icm90YXRlKC0zMCA4NSA2OCkiLz48ZWxsaXBzZSBjeD0iMTE1IiBjeT0iNjgiIHJ4PSI4IiByeT0iMTciIHRyYW5zZm9ybT0icm90YXRlKDMwIDExNSA2OCkiLz48ZWxsaXBzZSBjeD0iODUiIGN5PSI5MiIgcng9IjgiIHJ5PSIxNyIgdHJhbnNmb3JtPSJyb3RhdGUoLTMwIDg1IDkyKSIvPjxlbGxpcHNlIGN4PSIxMTUiIGN5PSI5MiIgcng9IjgiIHJ5PSIxNyIgdHJhbnNmb3JtPSJyb3RhdGUoMzAgMTE1IDkyKSIvPjxlbGxpcHNlIGN4PSI4NiIgY3k9IjExNiIgcng9IjgiIHJ5PSIxNiIgdHJhbnNmb3JtPSJyb3RhdGUoLTMwIDg2IDExNikiLz48ZWxsaXBzZSBjeD0iMTE0IiBjeT0iMTE2IiByeD0iOCIgcnk9IjE2IiB0cmFuc2Zvcm09InJvdGF0ZSgzMCAxMTQgMTE2KSIvPjwvZz48cGF0aCBkPSJNMTAwIDE1MkM4MiAxNDAgNTYgMTM4IDM2IDE0NlYxNzZDNTYgMTY4IDgyIDE3MCAxMDAgMTgzWiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xMDAgMTUyQzExOCAxNDAgMTQ0IDEzOCAxNjQgMTQ2VjE3NkMxNDQgMTY4IDExOCAxNzAgMTAwIDE4M1oiIGZpbGw9IiNlM2Y0ZTQiLz48cGF0aCBkPSJNMTAwIDE1MlYxODMiIHN0cm9rZT0iIzJlN2QzMiIgc3Ryb2tlLXdpZHRoPSIzIi8+PC9zdmc+",email:"agrihub73@gmail.com",
-  phones:["916265230735","916264412461"],   /* first number is used for WhatsApp orders */
+  phones:["916265230735","917803830453"],   /* first number is used for WhatsApp orders */
   social:[{n:"YouTube",u:"https://youtube.com/@khojidarpan"},{n:"Instagram",u:""},{n:"Telegram",u:""},{n:"Facebook",u:""}],
   trust:"Your data and payment are fully secure. Our notes and PDFs are never shared outside this website.",
   /* price = course price, payLink = Razorpay Payment Link (empty = order via WhatsApp), logo = image URL (empty = emoji), sampleUrl = link to 1-2 sample pages */
@@ -328,7 +328,7 @@ async function renderPdfInto(v,bytes,title,onDl){
   v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px"><b style="font-size:.9rem">'+esc(title)+'</b><button class="dl3d" id="dlMain">⬇ Download</button></div>';
   $("#dlMain").onclick=onDl;
   const w=Math.min(v.clientWidth||360,860);
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.max(2,Math.min(2.5,window.devicePixelRatio||1))});
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.min(3,Math.max(2,window.devicePixelRatio||1))});
    const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
    await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
  }catch(_){v.textContent="Could not open this PDF. Please try again."}}
@@ -361,7 +361,7 @@ async function openPdf(path){open("#mView");const v=$("#vBody");v.innerHTML="Loa
  const r=await fn("get-paper",{action:"url",path});if(r.error){v.textContent=r.error;return}
  try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const pdf=await pdfjsLib.getDocument(r.url).promise;v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px"><b style="font-size:.9rem">'+esc(clean2(path))+'</b><button class="dl3d" id="vdl">⬇ Download</button></div>';$("#vdl").onclick=()=>dlPdf(path);const w=Math.min(v.clientWidth||360,860),wm=user();
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.max(2,Math.min(2.5,window.devicePixelRatio||1))});
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.min(3,Math.max(2,window.devicePixelRatio||1))});
    const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
    const cx=cv.getContext("2d");await pg.render({canvasContext:cx,viewport:vp}).promise;
    cx.save();cx.globalAlpha=.16;cx.fillStyle="#000";cx.font="bold "+Math.round(vp.width/13)+"px sans-serif";cx.textAlign="center";cx.translate(vp.width/2,vp.height/2);cx.rotate(-Math.PI/5);cx.fillText("Agri Hub · "+wm,0,0);cx.restore()}
@@ -373,7 +373,7 @@ function bscNew(e,sm){const N=e.newSyllabus;
  if(!sm[2])return '<div class="card"><h3 style="margin:0">📚 New Syllabus</h3><div class="sem" style="margin-top:12px">'+N.map((x,i)=>'<div class="semc pick" data-go="bsc-new-'+(i+1)+'"><b>Semester '+x.sem+'</b></div>').join("")+'</div></div>';
  const x=N[sm[2]-1];return '<div class="card"><h3 style="margin:0">📚 Semester '+x.sem+'</h3><div class="nl">'+x.items.map((it,j)=>'<div class="nb'+(j==0?' first':'')+'" data-nl="'+(sm[2]-1)+'-'+j+'"><b>'+esc(it.t)+'</b></div>').join("")+'</div></div>'}
 /*bsc-new-end*/
-const nabardBtns=()=>'<div class="cbtns"><a class="cbtn wa" href="https://wa.me/916264412461?text='+encodeURIComponent("Hello, I want to purchase the NABARD Grade A Course from Agri Hub. Please share the course details.")+'" target="_blank" rel="noopener"><span class="ci">💬</span> WhatsApp</a><a class="cbtn call" href="tel:+916264412461"><span class="ci">📞</span> Call</a></div>';
+const nabardBtns=()=>'<div class="cbtns"><a class="cbtn wa" href="https://wa.me/917803830453?text='+encodeURIComponent("Hello, I want to purchase the NABARD Grade A Course from Agri Hub. Please share the course details.")+'" target="_blank" rel="noopener"><span class="ci">💬</span> WhatsApp</a><a class="cbtn call" href="tel:+917803830453"><span class="ci">📞</span> Call</a></div>';
 const PNAME={"cpct-papers":"CPCT Previous Year Papers","pat":"Pre Agriculture Test (PAT)"};
 const PATURL=SB_URL+"/functions/v1/get-pat";
 let patS={v:"menu",y:null,qs:null,lk:true,ls:null};
@@ -415,7 +415,7 @@ async function patOpen(path){open("#mView");const v=$("#vBody");v.innerHTML="Loa
   v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px"><b style="font-size:.9rem">'+esc(clean2(path))+'</b><button class="dl3d" id="patDl2">⬇ Download</button></div>';
   $("#patDl2").onclick=()=>patDl(path);
   const w=Math.min(v.clientWidth||360,860);
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.max(2,Math.min(2.5,window.devicePixelRatio||1))});
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*Math.min(3,Math.max(2,window.devicePixelRatio||1))});
    const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
    await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
  }catch(_){v.textContent="Could not open this PDF. Please try again."}}
