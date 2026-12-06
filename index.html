@@ -226,9 +226,10 @@ $("#soc").innerHTML=CONFIG.social.map(s=>{const k=SOCI[s.n],h=s.u||"#";return k?
 
 const icon=e=>e.logo?'<img src="'+e.logo+'" alt="'+e.name+'">':e.icon;
 $("#examGrid").innerHTML=CONFIG.exams.map(e=>'<div class="card exam" data-id="'+e.id+'"><div class="ic">'+icon(e)+'</div><b>'+e.name+'</b><small>'+e.full+'</small></div>').join("");
+let pdfViewRequest=0,pdfLogoImage=null;
 const open=id=>$(id).classList.add("on");
-document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal").classList.remove("on"));
-document.querySelectorAll(".modal").forEach(m=>m.onclick=e=>{if(e.target===m)m.classList.remove("on")});
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{const m=b.closest(".modal");if(m&&m.id==="mView")pdfViewRequest++;m.classList.remove("on")});
+document.querySelectorAll(".modal").forEach(m=>m.onclick=e=>{if(e.target===m){if(m.id==="mView")pdfViewRequest++;m.classList.remove("on")}});
 /* policies */
 const P1=show(CONFIG.phones[0]),P2=show(CONFIG.phones[1]);
 const POL={
@@ -336,21 +337,28 @@ async function bscPdf(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semNam
 async function bscBlob(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semName)+"/"+slugOf(subj)+".pdf";
  try{const r=await fetch(url);if(!r.ok)return{error:subj+" PDF is being added. Please check back soon.",url};return{blob:await r.blob(),url}}
  catch(_){return{url}}}
-async function renderPdfInto(v,bytes,title,onDl){
+async function pdfLogo(){if(pdfLogoImage)return pdfLogoImage;pdfLogoImage=await new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=CONFIG.logoUrl});return pdfLogoImage}
+async function pdfWatermark(ctx,vp){const im=await pdfLogo();if(!im)return;const size=Math.min(vp.width,vp.height)*.19;ctx.save();ctx.globalAlpha=.17;ctx.translate(vp.width/2,vp.height/2);ctx.rotate(-Math.PI/7);ctx.drawImage(im,-size/2,-size/2,size,size);ctx.restore()}
+async function renderPdfDocument(v,pdf,title,onDl,request,buttonId){
+ if(request!==pdfViewRequest)return;
+ v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px"><b style="font-size:.9rem">'+esc(title)+'</b><button class="dl3d" id="'+buttonId+'">⬇ Download</button></div>';
+ $("#"+buttonId).onclick=onDl;
+ const w=Math.min(v.clientWidth||360,860);
+ for(let i=1;i<=pdf.numPages;i++){if(request!==pdfViewRequest)return;const pg=await pdf.getPage(i);if(request!==pdfViewRequest)return;const sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*1.6});
+  const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
+  const cx=cv.getContext("2d");await pg.render({canvasContext:cx,viewport:vp}).promise;if(request!==pdfViewRequest)return;await pdfWatermark(cx,vp)}
+}
+async function renderPdfInto(v,bytes,title,onDl,request){
  try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf=await pdfjsLib.getDocument({data:bytes}).promise;
-  v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px"><b style="font-size:.9rem">'+esc(title)+'</b><button class="dl3d" id="dlMain">⬇ Download</button></div>';
-  $("#dlMain").onclick=onDl;
-  const w=Math.min(v.clientWidth||360,860);
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
-   const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
-   await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
- }catch(_){v.textContent="Could not open this PDF. Please try again."}}
-async function bscOpen(syl,semName,subj){open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
- const r=await bscBlob(syl,semName,subj);
+  const pdf=await pdfjsLib.getDocument({data:bytes}).promise;if(request!==pdfViewRequest)return;
+  await renderPdfDocument(v,pdf,title,onDl,request,"dlMain");
+ }catch(_){if(request===pdfViewRequest)v.textContent="Could not open this PDF. Please try again."}}
+async function bscOpen(syl,semName,subj){const request=++pdfViewRequest;open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
+ const r=await bscBlob(syl,semName,subj);if(request!==pdfViewRequest)return;
  if(r.error){v.textContent=r.error;return}
  if(!r.blob){$("#mView").classList.remove("on");return window.open(r.url,"_blank","noopener")}
- await renderPdfInto(v,await r.blob.arrayBuffer(),subj,()=>bscPdf(syl,semName,subj))}
+ const bytes=await r.blob.arrayBuffer();if(request!==pdfViewRequest)return;
+ await renderPdfInto(v,bytes,subj,()=>bscPdf(syl,semName,subj),request)}
 function bscInit(e){const box=$("#bscBox");if(!box)return;const D=CONFIG.bscData,L=CONFIG.bscLinks||{},NM={"old":"Old Syllabus","new":"New Syllabus"};let syl=null,sem=null;
  const BK='<button class="back" data-b="back" style="padding:0 0 10px">← Back</button>';
  function draw(){
@@ -371,15 +379,12 @@ async function papersInit(e){const nb=$("#cpNotesBody"),pb=$("#cpPapersBody");if
  const notes=list.filter(it=>it.folder=="notes");
  nb.innerHTML='<p style="color:var(--mu);margin:0 0 6px">✅ You have full access</p>'+(notes.length?notes.map(it=>cpRow("notes/"+it.name,clean2(it.name))).join(""):'<p style="color:var(--mu)">Expert notes jaldi upload honge.</p>');
  pb.innerHTML='<p style="color:var(--mu);margin:0 0 6px">✅ You have full access</p>'+cpMonthsHtml(list)}
-async function openPdf(path){open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
- const r=await fn("get-paper",{action:"url",path});if(r.error){v.textContent=r.error;return}
+async function openPdf(path){const request=++pdfViewRequest;open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
+ const r=await fn("get-paper",{action:"url",path});if(request!==pdfViewRequest)return;if(r.error){v.textContent=r.error;return}
  try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf=await pdfjsLib.getDocument(r.url).promise;v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px"><b style="font-size:.9rem">'+esc(clean2(path))+'</b><button class="dl3d" id="vdl">⬇ Download</button></div>';$("#vdl").onclick=()=>dlPdf(path);const w=Math.min(v.clientWidth||360,860),wm=user();
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
-   const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
-   const cx=cv.getContext("2d");await pg.render({canvasContext:cx,viewport:vp}).promise;
-   cx.save();cx.globalAlpha=.16;cx.fillStyle="#000";cx.font="bold "+Math.round(vp.width/13)+"px sans-serif";cx.textAlign="center";cx.translate(vp.width/2,vp.height/2);cx.rotate(-Math.PI/5);cx.fillText("Agri Hub · "+wm,0,0);cx.restore()}
- }catch(_){v.textContent="Could not open this PDF. Please try again."}}
+  const pdf=await pdfjsLib.getDocument(r.url).promise;if(request!==pdfViewRequest)return;
+  await renderPdfDocument(v,pdf,clean2(path),()=>dlPdf(path),request,"vdl");
+ }catch(_){if(request===pdfViewRequest)v.textContent="Could not open this PDF. Please try again."}}
 $("#vBody").oncontextmenu=ev=>ev.preventDefault();
 /*bsc-new-start*/
 function bscNew(e,sm){const N=e.newSyllabus;
@@ -422,17 +427,12 @@ async function patClick(ev){const t=ev.target.closest("[data-pb]");if(!t)return;
 async function patInit(e){const bx=$("#patBox");if(!bx)return;bx.onclick=patClick;
  const r=await patCall({action:"list"});patS={v:"menu",y:null,qs:null,lk:!!r.error,ls:r.error?null:r};
  const bw=$("#patBuy");if(bw)bw.hidden=!patS.lk;patDraw()}
-async function patOpen(path){open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
- const r=await patCall({action:"pdf",path});if(r.error){v.textContent=r.error;return}
+async function patOpen(path){const request=++pdfViewRequest;open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
+ const r=await patCall({action:"pdf",path});if(request!==pdfViewRequest)return;if(r.error){v.textContent=r.error;return}
  try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf=await pdfjsLib.getDocument({data:await r.blob.arrayBuffer()}).promise;
-  v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px"><b style="font-size:.9rem">'+esc(clean2(path))+'</b><button class="dl3d" id="patDl2">⬇ Download</button></div>';
-  $("#patDl2").onclick=()=>patDl(path);
-  const w=Math.min(v.clientWidth||360,860);
-  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
-   const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
-   await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
- }catch(_){v.textContent="Could not open this PDF. Please try again."}}
+  const bytes=await r.blob.arrayBuffer();if(request!==pdfViewRequest)return;const pdf=await pdfjsLib.getDocument({data:bytes}).promise;if(request!==pdfViewRequest)return;
+  await renderPdfDocument(v,pdf,clean2(path),()=>patDl(path),request,"patDl2");
+ }catch(_){if(request===pdfViewRequest)v.textContent="Could not open this PDF. Please try again."}}
 async function patDl(path){const r=await patCall({action:"pdf",path});if(r.error)return alert(r.error);
  const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 const CP_ML=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -462,10 +462,11 @@ async function cpctSamples(){const b=$("#cpSampleBody");if(!b)return;
  b.innerHTML=files.map(x=>'<div class="frow"><span>'+esc(clean2(x.name))+'</span><button class="btn" data-s="'+esc(x.name)+'">Open</button>'+(CONFIG.sampleDownload?'<button class="btn" data-sd="'+esc(x.name)+'">⬇ Download</button>':'')+'</div>').join("");
  b.onclick=ev=>{const t=ev.target.closest("[data-s],[data-sd]");if(!t)return;const n=t.dataset.s||t.dataset.sd,url=sb.storage.from("cpct-sample").getPublicUrl(n).data.publicUrl;
   if(t.dataset.s)return sampleOpen(url,n);return sampleDl(url,n)}}
-async function sampleOpen(url,n){open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
- try{const r=await fetch(url);if(!r.ok){v.textContent="Sample PDF not available right now.";return}
-  await renderPdfInto(v,await (await r.blob()).arrayBuffer(),clean2(n),()=>sampleDl(url,n))}
- catch(_){$("#mView").classList.remove("on");window.open(url,"_blank","noopener")}}
+async function sampleOpen(url,n){const request=++pdfViewRequest;open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
+ try{const r=await fetch(url);if(request!==pdfViewRequest)return;if(!r.ok){v.textContent="Sample PDF not available right now.";return}
+  const bytes=await (await r.blob()).arrayBuffer();if(request!==pdfViewRequest)return;
+  await renderPdfInto(v,bytes,clean2(n),()=>sampleDl(url,n),request)}
+ catch(_){if(request===pdfViewRequest){$("#mView").classList.remove("on");window.open(url,"_blank","noopener")}}}
 async function sampleDl(url,n){try{const r=await fetch(url);const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){window.open(url,"_blank","noopener")}}
 function paintPhoto(){const av=LS.g("ah_avatar")||"",n=LS.g("ah_name")||"Student",im=$("#pfImg"),ini=$("#pfInit");
  if(!im||!ini)return;im.src=av;im.style.display=av?"block":"none";ini.style.display=av?"none":"grid";ini.textContent=n.charAt(0).toUpperCase();$("#pfRm").hidden=!av}
