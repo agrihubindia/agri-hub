@@ -180,6 +180,7 @@ footer{text-align:center;padding:24px 16px;color:var(--mu);font-size:.85rem;bord
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script>
 /* ===== CONFIG: change everything from here ===== */
 const CONFIG={
@@ -327,16 +328,35 @@ async function buyPapers(e){
   modal:{ondismiss:()=>{b.disabled=false;b.textContent=lbl}}}).open()}
 const clean2=p=>p.split("/").pop().replace(/\.pdf$/i,"").replace(/_/g," ");
 async function dlPdf(path){const r=await fn("get-paper",{action:"url",path});if(r.error){alert(r.error);return}
- try{const b=await (await fetch(r.url)).blob(),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){window.open(r.url,"_blank")}}
+ try{const b=await (await fetch(r.url)).blob();await downloadWatermarkedPdf(b,path.split("/").pop())}catch(_){alert("PDF download nahi ho paya. Kripya dobara try karein.")}}
 const BSC_BASE=SB_URL+"/storage/v1/object/public/BSC/";
 const slugOf=t=>String(t).toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 async function bscPdf(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semName)+"/"+slugOf(subj)+".pdf";
  try{const r=await fetch(url);if(!r.ok)return alert(subj+" PDF is being added. Please check back soon.");
-  const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=slugOf(subj)+".pdf";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
- catch(_){window.open(url,"_blank","noopener")}}
+  await downloadWatermarkedPdf(await r.blob(),slugOf(subj)+".pdf")}
+ catch(_){alert("PDF download nahi ho paya. Kripya dobara try karein.")}}
 async function bscBlob(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semName)+"/"+slugOf(subj)+".pdf";
  try{const r=await fetch(url);if(!r.ok)return{error:subj+" PDF is being added. Please check back soon.",url};return{blob:await r.blob(),url}}
  catch(_){return{url}}}
+let pdfLibReady=null;
+async function addPdfLogoWatermark(blob){
+ if(!window.PDFLib)throw new Error("PDF watermark library is unavailable.");
+ const im=await pdfLogo();if(!im)throw new Error("Agri Hub logo could not be loaded.");
+ const c=document.createElement("canvas");c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;
+ const cx=c.getContext("2d");cx.drawImage(im,0,0,c.width,c.height);
+ const png=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!png)throw new Error("Logo conversion failed.");
+ const {PDFDocument, rgb, degrees}=PDFLib;
+ const doc=await PDFDocument.load(await blob.arrayBuffer());
+ const logo=await doc.embedPng(await png.arrayBuffer());
+ doc.getPages().forEach(pg=>{const z=pg.getSize(),w=Math.min(z.width,z.height)*.22,h=w*logo.height/logo.width;
+  pg.drawImage(logo,{x:(z.width-w)/2,y:(z.height-h)/2,width:w,height:h,opacity:.17,rotate:degrees(-25)});
+ });
+ return new Blob([await doc.save()],{type:"application/pdf"});
+}
+async function downloadWatermarkedPdf(blob,name){
+ try{const marked=await addPdfLogoWatermark(blob),a=document.createElement("a");a.href=URL.createObjectURL(marked);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+ catch(e){console.error("PDF watermark download failed:",e);alert("PDF par watermark lagakar download nahi ho paya. Kripya dobara try karein.");}
+}
 async function pdfLogo(){if(pdfLogoImage)return pdfLogoImage;pdfLogoImage=await new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=CONFIG.logoUrl});return pdfLogoImage}
 async function pdfWatermark(ctx,vp){const im=await pdfLogo();if(!im)return;const size=Math.min(vp.width,vp.height)*.19;ctx.save();ctx.globalAlpha=.17;ctx.translate(vp.width/2,vp.height/2);ctx.rotate(-Math.PI/7);ctx.drawImage(im,-size/2,-size/2,size,size);ctx.restore()}
 async function renderPdfDocument(v,pdf,title,onDl,request,buttonId){
@@ -434,7 +454,7 @@ async function patOpen(path){const request=++pdfViewRequest;open("#mView");const
   await renderPdfDocument(v,pdf,clean2(path),()=>patDl(path),request,"patDl2");
  }catch(_){if(request===pdfViewRequest)v.textContent="Could not open this PDF. Please try again."}}
 async function patDl(path){const r=await patCall({action:"pdf",path});if(r.error)return alert(r.error);
- const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+ await downloadWatermarkedPdf(r.blob,path.split("/").pop())}
 const CP_ML=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const CP_DESC=["CPCT exam ki taiyari ke liye ek hi jagah par study material.","Expert notes, jo course kharidne ke baad padh sakte hain.","Previous year question papers, mahine aur tareekh ke hisaab se.","Course kharidne se pehle sample papers dekh sakte hain."];
 function cpFm(n){const MN=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];const x=n.match(/(20\d\d)-(\d{2})(?!\d)/);if(x&&+x[2]>=1&&+x[2]<=12)return{y:+x[1],m:+x[2]};const l=n.toLowerCase(),mi=MN.findIndex(t=>l.includes(t)),y=n.match(/20\d\d/);return mi>=0&&y?{y:+y[0],m:mi+1}:null}
@@ -467,7 +487,7 @@ async function sampleOpen(url,n){const request=++pdfViewRequest;open("#mView");c
   const bytes=await (await r.blob()).arrayBuffer();if(request!==pdfViewRequest)return;
   await renderPdfInto(v,bytes,clean2(n),()=>sampleDl(url,n),request)}
  catch(_){if(request===pdfViewRequest){$("#mView").classList.remove("on");window.open(url,"_blank","noopener")}}}
-async function sampleDl(url,n){try{const r=await fetch(url);const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){window.open(url,"_blank","noopener")}}
+async function sampleDl(url,n){try{const r=await fetch(url);if(!r.ok)throw new Error("PDF fetch failed");await downloadWatermarkedPdf(await r.blob(),n)}catch(_){alert("PDF download nahi ho paya. Kripya dobara try karein.")}}
 function paintPhoto(){const av=LS.g("ah_avatar")||"",n=LS.g("ah_name")||"Student",im=$("#pfImg"),ini=$("#pfInit");
  if(!im||!ini)return;im.src=av;im.style.display=av?"block":"none";ini.style.display=av?"none":"grid";ini.textContent=n.charAt(0).toUpperCase();$("#pfRm").hidden=!av}
 async function avatarUpload(blob,silent){
