@@ -344,7 +344,7 @@ async function renderPdfDocument(v,pdf,title,onDl,request,buttonId){
  v.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px"><b style="font-size:.9rem">'+esc(title)+'</b><button class="dl3d" id="'+buttonId+'">⬇ Download</button></div>';
  $("#"+buttonId).onclick=onDl;
  const w=Math.min(v.clientWidth||360,860);
- for(let i=1;i<=pdf.numPages;i++){if(request!==pdfViewRequest)return;const pg=await pdf.getPage(i);if(request!==pdfViewRequest)return;const sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*1.6});
+ for(let i=1;i<=pdf.numPages;i++){if(request!==pdfViewRequest)return;const pg=await pdf.getPage(i);if(request!==pdfViewRequest)return;const sc=w/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc*2});
   const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;cv.style.cssText="width:"+w+"px;display:block;margin:0 auto 8px";v.appendChild(cv);
   const cx=cv.getContext("2d");await pg.render({canvasContext:cx,viewport:vp}).promise;if(request!==pdfViewRequest)return;await pdfWatermark(cx,vp)}
 }
