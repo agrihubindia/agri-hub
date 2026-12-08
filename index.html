@@ -407,7 +407,7 @@ function bscInit(e){const box=$("#bscBox");if(!box)return;const D=CONFIG.bscData
  function draw(){
   if(!syl)box.innerHTML=["old","new"].map(k=>'<button class="bbox" data-b="syl" data-v="'+k+'">'+NM[k]+'</button>').join("");
   else if(sem===null)box.innerHTML=BK+'<h3 style="margin:0 0 8px">'+NM[syl]+'</h3>'+D[syl].map((x,i)=>'<button class="bbox" data-b="sem" data-v="'+i+'">'+esc(x.n)+'</button>').join("");
-  else{const x=D[syl][sem];box.innerHTML=BK+'<h3 style="margin:0 0 8px">'+esc(x.n)+'</h3>'+(papers?'<div id="bscPyqList"><p style="color:var(--mu);margin:8px 0">Loading papers...</p></div>':["Syllabus"].concat(x.s).map((t,i)=>'<button class="bbox" data-b="sub" data-v="'+i+'">'+esc(t)+'</button>').join("")+'<button class="bbox" data-b="pyq">📄 Previous Year Question Papers</button>');if(papers)bscPaperList(syl,x.n)}}
+  else{const x=D[syl][sem];box.innerHTML=BK+'<h3 style="margin:0 0 8px">'+esc(x.n)+'</h3>'+(papers?'<div id="bscPyqList"><p style="color:var(--mu);margin:8px 0">Loading papers...</p></div>':["Syllabus"].concat(x.s).map((t,i)=>'<button class="bbox" data-b="sub" data-v="'+i+'">'+esc(t)+'</button>').join("")+'<button class="bbox" data-b="pyq">Previous Year Paper</button>');if(papers)bscPaperList(syl,x.n)}}
  box.onclick=ev=>{const p=ev.target.closest("[data-bp]");if(p){if(p.dataset.act==="open")bscPaperOpen(p.dataset.bp);else if(p.dataset.act==="download")bscPaperDl(p.dataset.bp);return}
   const t=ev.target.closest("[data-b]");if(!t)return;const a=t.dataset.b,v=t.dataset.v;
   if(a=="syl"){syl=v;sem=null;papers=false;draw()}else if(a=="sem"){sem=+v;papers=false;draw()}
