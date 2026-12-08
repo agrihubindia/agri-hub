@@ -338,6 +338,29 @@ async function bscPdf(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semNam
 async function bscBlob(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semName)+"/"+slugOf(subj)+".pdf";
  try{const r=await fetch(url);if(!r.ok)return{error:subj+" PDF is being added. Please check back soon.",url};return{blob:await r.blob(),url}}
  catch(_){return{url}}}
+async function bscPaperDl(path){const url=sb.storage.from("BSC").getPublicUrl(path).data.publicUrl;
+ try{const r=await fetch(url);if(!r.ok)throw new Error("PDF fetch failed");await downloadWatermarkedPdf(await r.blob(),path.split("/").pop())}
+ catch(_){alert("PDF download nahi ho paya. Kripya dobara try karein.")}}
+async function bscPaperOpen(path){const request=++pdfViewRequest;open("#mView");const v=$("#vBody");v.innerHTML="Loading...";
+ const url=sb.storage.from("BSC").getPublicUrl(path).data.publicUrl;
+ try{const r=await fetch(url);if(request!==pdfViewRequest)return;if(!r.ok){v.textContent="This previous year paper is not available right now.";return}
+  const bytes=await (await r.blob()).arrayBuffer();if(request!==pdfViewRequest)return;
+  await renderPdfInto(v,bytes,clean2(path),()=>bscPaperDl(path),request)}
+ catch(_){if(request===pdfViewRequest)v.textContent="Could not open this PDF. Please try again."}}
+async function bscPaperList(syl,semName){const box=$("#bscPyqList");if(!box)return;
+ const folder=syl+"/"+slugOf(semName)+"/previous-year-papers";
+ box.textContent="Loading papers...";
+ try{const {data,error}=await sb.storage.from("BSC").list(folder,{limit:100,sortBy:{column:"name",order:"asc"}});
+  if(error)throw error;
+  const entries=data||[],files=entries.filter(x=>x.id!==null&&/\.pdf$/i.test(x.name));
+  const dirs=entries.filter(x=>x.id===null);
+  let html=files.map(x=>'<div class="frow"><span>'+esc(clean2(x.name))+'</span><button class="btn" data-bp="'+esc(folder+"/"+x.name)+'" data-act="open">Open</button><button class="btn" data-bp="'+esc(folder+"/"+x.name)+'" data-act="download">⬇ Download</button></div>').join("");
+  for(const dir of dirs){const sub=folder+"/"+dir.name,got=await sb.storage.from("BSC").list(sub,{limit:100,sortBy:{column:"name",order:"asc"}});
+   const nested=(got.data||[]).filter(x=>x.id!==null&&/\.pdf$/i.test(x.name));
+   if(nested.length)html+='<h4 style="margin:12px 0 6px">'+esc(dir.name)+'</h4>'+nested.map(x=>'<div class="frow"><span>'+esc(clean2(x.name))+'</span><button class="btn" data-bp="'+esc(sub+"/"+x.name)+'" data-act="open">Open</button><button class="btn" data-bp="'+esc(sub+"/"+x.name)+'" data-act="download">⬇ Download</button></div>').join("")}
+  box.innerHTML=html||'<p style="color:var(--mu);margin:8px 0">Previous year papers are being added. Please check back soon.</p>';
+ }catch(_){box.innerHTML='<p style="color:var(--mu);margin:8px 0">Previous year papers could not be loaded right now. Please try again later.</p>'}}
+
 let pdfLibReady=null;
 async function addPdfLogoWatermark(blob){
  if(!window.PDFLib)throw new Error("PDF watermark library is unavailable.");
@@ -379,15 +402,17 @@ async function bscOpen(syl,semName,subj){const request=++pdfViewRequest;open("#m
  if(!r.blob){$("#mView").classList.remove("on");return window.open(r.url,"_blank","noopener")}
  const bytes=await r.blob.arrayBuffer();if(request!==pdfViewRequest)return;
  await renderPdfInto(v,bytes,subj,()=>bscPdf(syl,semName,subj),request)}
-function bscInit(e){const box=$("#bscBox");if(!box)return;const D=CONFIG.bscData,L=CONFIG.bscLinks||{},NM={"old":"Old Syllabus","new":"New Syllabus"};let syl=null,sem=null;
+function bscInit(e){const box=$("#bscBox");if(!box)return;const D=CONFIG.bscData,L=CONFIG.bscLinks||{},NM={"old":"Old Syllabus","new":"New Syllabus"};let syl=null,sem=null,papers=false;
  const BK='<button class="back" data-b="back" style="padding:0 0 10px">← Back</button>';
  function draw(){
   if(!syl)box.innerHTML=["old","new"].map(k=>'<button class="bbox" data-b="syl" data-v="'+k+'">'+NM[k]+'</button>').join("");
   else if(sem===null)box.innerHTML=BK+'<h3 style="margin:0 0 8px">'+NM[syl]+'</h3>'+D[syl].map((x,i)=>'<button class="bbox" data-b="sem" data-v="'+i+'">'+esc(x.n)+'</button>').join("");
-  else{const x=D[syl][sem];box.innerHTML=BK+'<h3 style="margin:0 0 8px">'+esc(x.n)+'</h3>'+["Syllabus"].concat(x.s).map((t,i)=>'<button class="bbox" data-b="sub" data-v="'+i+'">'+esc(t)+'</button>').join("")}}
- box.onclick=ev=>{const t=ev.target.closest("[data-b]");if(!t)return;const a=t.dataset.b,v=t.dataset.v;
-  if(a=="syl"){syl=v;sem=null;draw()}else if(a=="sem"){sem=+v;draw()}
-  else if(a=="back"){if(sem!==null)sem=null;else syl=null;draw()}
+  else{const x=D[syl][sem];box.innerHTML=BK+'<h3 style="margin:0 0 8px">'+esc(x.n)+'</h3>'+(papers?'<div id="bscPyqList"><p style="color:var(--mu);margin:8px 0">Loading papers...</p></div>':["Syllabus"].concat(x.s).map((t,i)=>'<button class="bbox" data-b="sub" data-v="'+i+'">'+esc(t)+'</button>').join("")+'<button class="bbox" data-b="pyq">📄 Previous Year Question Papers</button>');if(papers)bscPaperList(syl,x.n)}}
+ box.onclick=ev=>{const p=ev.target.closest("[data-bp]");if(p){if(p.dataset.act==="open")bscPaperOpen(p.dataset.bp);else if(p.dataset.act==="download")bscPaperDl(p.dataset.bp);return}
+  const t=ev.target.closest("[data-b]");if(!t)return;const a=t.dataset.b,v=t.dataset.v;
+  if(a=="syl"){syl=v;sem=null;papers=false;draw()}else if(a=="sem"){sem=+v;papers=false;draw()}
+  else if(a=="pyq"){papers=true;draw()}
+  else if(a=="back"){if(papers)papers=false;else if(sem!==null)sem=null;else syl=null;draw()}
   else if(a=="sub"){const x=D[syl][sem],nm=["Syllabus"].concat(x.s)[+v],u=L[syl+"|"+x.n+"|"+nm];if(u)return window.open(u,"_blank","noopener");bscOpen(syl,x.n,nm)}};
  draw()}
 async function papersInit(e){const nb=$("#cpNotesBody"),pb=$("#cpPapersBody");if(!nb||!pb)return;nb.onclick=cpBodyClick;pb.onclick=cpBodyClick;cpctSamples();
