@@ -178,6 +178,7 @@ footer{text-align:center;padding:24px 16px;color:var(--mu);font-size:.85rem;bord
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script>
 /* ===== CONFIG: change everything from here ===== */
 const CONFIG={
@@ -324,18 +325,24 @@ async function buyPapers(e){
   modal:{ondismiss:()=>{b.disabled=false;b.textContent=lbl}}}).open()}
 const clean2=p=>p.split("/").pop().replace(/\.pdf$/i,"").replace(/_/g," ");
 async function dlPdf(path){const r=await fn("get-paper",{action:"url",path});if(r.error){alert(r.error);return}
- try{const b=await (await fetch(r.url)).blob(),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){window.open(r.url,"_blank")}}
+ try{const src=await (await fetch(r.url)).blob(),b=await watermarkPdfBlob(src),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){alert("PDF watermark nahi lag paaya. Kripya dobara try karein.")}}
 const BSC_BASE=SB_URL+"/storage/v1/object/public/BSC/";
 const slugOf=t=>String(t).toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 async function bscPdf(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semName)+"/"+slugOf(subj)+".pdf";
  try{const r=await fetch(url);if(!r.ok)return alert(subj+" PDF is being added. Please check back soon.");
-  const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=slugOf(subj)+".pdf";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+  const b=await watermarkPdfBlob(await r.blob()),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=slugOf(subj)+".pdf";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
  catch(_){alert("Download abhi nahi ho pa raha. Internet check karke dobara try karo.")}}
 async function bscBlob(syl,semName,subj){const url=BSC_BASE+syl+"/"+slugOf(semName)+"/"+slugOf(subj)+".pdf";
  try{const r=await fetch(url);if(!r.ok)return{error:subj+" PDF is being added. Please check back soon.",url};return{blob:await r.blob(),url}}
  catch(_){return{url}}}
 async function wmLogo(cv){try{const im=new Image();im.src=CONFIG.logoUrl;await im.decode();
  const c=cv.getContext("2d"),z=cv.width*0.5;c.save();c.globalAlpha=.16;c.drawImage(im,(cv.width-z)/2,(cv.height-z)/2,z,z);c.restore()}catch(_){}}
+async function watermarkPdfBlob(blob){if(!window.PDFLib||!window.PDFLib.PDFDocument)throw new Error("PDF watermark library unavailable");
+ const im=new Image();im.src=CONFIG.logoUrl;await im.decode();const c=document.createElement("canvas");c.width=512;c.height=512;c.getContext("2d").drawImage(im,0,0,512,512);
+ const raw=atob(c.toDataURL("image/png").split(",")[1]),png=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)png[i]=raw.charCodeAt(i);
+ const doc=await window.PDFLib.PDFDocument.load(await blob.arrayBuffer()),logo=await doc.embedPng(png);
+ doc.getPages().forEach(page=>{const size=page.getSize(),z=Math.min(size.width,size.height)*0.5;page.drawImage(logo,{x:(size.width-z)/2,y:(size.height-z)/2,width:z,height:z,opacity:0.16})});
+ return new Blob([await doc.save()],{type:"application/pdf"})}
 async function renderPdfInto(v,bytes,title,onDl,tok){const stale=()=>tok!==undefined&&tok!==window.__bscTok;
  try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   const pdf=await pdfjsLib.getDocument({data:bytes}).promise;if(stale())return;
@@ -436,7 +443,7 @@ async function patOpen(path){open("#mView");const v=$("#vBody");v.innerHTML="Loa
    await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;await wmLogo(cv)}
  }catch(_){v.textContent="Could not open this PDF. Please try again."}}
 async function patDl(path){const r=await patCall({action:"pdf",path});if(r.error)return alert(r.error);
- const a=document.createElement("a");a.href=URL.createObjectURL(r.blob);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+ try{const b=await watermarkPdfBlob(r.blob),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=path.split("/").pop();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){alert("PDF watermark nahi lag paaya. Kripya dobara try karein.")}}
 const CP_ML=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const CP_DESC=["CPCT exam ki taiyari ke liye ek hi jagah par study material.","Expert notes, jo course kharidne ke baad padh sakte hain.","Previous year question papers, mahine aur tareekh ke hisaab se.","Course kharidne se pehle sample papers dekh sakte hain."];
 function cpFm(n){const MN=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];const x=n.match(/(20\d\d)-(\d{2})(?!\d)/);if(x&&+x[2]>=1&&+x[2]<=12)return{y:+x[1],m:+x[2]};const l=n.toLowerCase(),mi=MN.findIndex(t=>l.includes(t)),y=n.match(/20\d\d/);return mi>=0&&y?{y:+y[0],m:mi+1}:null}
@@ -468,7 +475,7 @@ async function sampleOpen(url,n){open("#mView");const v=$("#vBody");v.innerHTML=
  try{const r=await fetch(url);if(!r.ok){v.textContent="Sample PDF not available right now.";return}
   await renderPdfInto(v,await (await r.blob()).arrayBuffer(),clean2(n),()=>sampleDl(url,n))}
  catch(_){$("#mView").classList.remove("on");window.open(url,"_blank","noopener")}}
-async function sampleDl(url,n){try{const r=await fetch(url);const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){window.open(url,"_blank","noopener")}}
+async function sampleDl(url,n){try{const r=await fetch(url),b=await watermarkPdfBlob(await r.blob()),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}catch(_){alert("PDF watermark nahi lag paaya. Kripya dobara try karein.")}}
 function paintPhoto(){const av=LS.g("ah_avatar")||"",n=LS.g("ah_name")||"Student",im=$("#pfImg"),ini=$("#pfInit");
  if(!im||!ini)return;im.src=av;im.style.display=av?"block":"none";ini.style.display=av?"none":"grid";ini.textContent=n.charAt(0).toUpperCase();$("#pfRm").hidden=!av}
 async function avatarUpload(blob,silent){
